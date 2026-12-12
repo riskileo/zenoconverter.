@@ -1476,6 +1476,12 @@
 
   async function initApp() {
     setLanguage('en');
+    const initialPath = window.location.pathname;
+    const initialHash = window.location.hash;
+    if (initialPath === '/admin' || initialHash === '#admin') showView('admin');
+    else if (initialHash === '#plans' || initialHash === '#converter') showView(1);
+    else showView(0);
+
     const [boot, config, me, robloxConfig] = await Promise.all([api('/api/bootstrap'), api('/api/config'), api('/api/me'), api('/api/roblox/config')]);
     if (boot) {
       if (boot.paymentConfig) state.paymentConfig = boot.paymentConfig;
@@ -1892,7 +1898,7 @@
       if (dismissed) return;
       dismissed = true;
       intro.classList.add('fade-out');
-      setTimeout(() => intro.remove(), 620);
+      setTimeout(() => intro.remove(), 200);
     };
     const authReturn = new URLSearchParams(window.location.search);
     if (authReturn.has('logged_in') || authReturn.has('account_suspended')) {
@@ -1900,7 +1906,15 @@
       return;
     }
     intro.addEventListener('click', hideIntro);
-    setTimeout(hideIntro, 2200);
+    if (document.readyState === 'loading') {
+      const fallbackTimer = setTimeout(hideIntro, 300);
+      document.addEventListener('DOMContentLoaded', () => {
+        clearTimeout(fallbackTimer);
+        hideIntro();
+      }, { once: true });
+    } else {
+      hideIntro();
+    }
   }
 
   // --- Background Music (YouTube IFrame API: DZVDriQKxP8 — Terbelah Jadi Dua) ---
