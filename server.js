@@ -19,6 +19,7 @@ const { pipeline } = require('stream/promises');
 const app = express();
 app.set('trust proxy', 1);
 app.use(compression());
+app.use('/images', express.static(path.join(__dirname, 'public', 'images')));
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
@@ -80,13 +81,24 @@ function getCookie(req,name){
  if(!cookie)return '';
  try{return decodeURIComponent(cookie.slice(name.length+1));}catch{return '';}
 }
-function setCookie(res,name,value,maxAge){
- const secure=process.env.NODE_ENV==='production'?'; Secure':'';
- res.append('Set-Cookie',`${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`);
+function setCookie(req,res,name,value,maxAge){
+ const forwardedProto=String(req.headers['x-forwarded-proto']||'').split(',')[0].trim().toLowerCase();
+ const isSecure=process.env.NODE_ENV==='production'||req.secure||forwardedProto==='https';
+ res.cookie(name,value,{
+  maxAge:maxAge*1000,
+  httpOnly:true,
+  sameSite:'lax',
+  secure:isSecure,
+  path:'/'
+ });
 }
-function clearCookie(res,name){ setCookie(res,name,'',0); }
+function clearCookie(req,res,name){ res.clearCookie(name,{path:'/'}); }
 function getSessionUser(req){
- const token=getCookie(req,SESSION_COOKIE);
+ let token=getCookie(req,SESSION_COOKIE);
+ if(!token){
+  const authHeader=req.get('Authorization');
+  if(authHeader?.startsWith('Bearer ')) token=authHeader.slice(7);
+ }
  if(!token)return null;
  let payload;
  try{payload=jwt.verify(token,SESSION_SECRET);}catch(error){
@@ -98,7 +110,19 @@ function getSessionUser(req){
  return user||null;
 }
 function publicDiscordUser(user){
- return {discordId:user.discordId,username:user.username,globalName:user.globalName,avatarUrl:user.avatarUrl,email:user.email,plan:user.plan,status:user.status,signedIn:true};
+ const limit=user.plan==='FREE'?6:Infinity;
+ const used=0; // Placeholder: Quota usage tracking can be added later
+ return {
+  discordId:user.discordId,
+  username:user.username,
+  globalName:user.globalName,
+  avatarUrl:user.avatarUrl,
+  email:user.email,
+  plan:user.plan,
+  status:user.status,
+  signedIn:true,
+  quota:{used,limit,display:limit===Infinity?'Unlimited':`${used}/${limit}`}
+ };
 }
 function requireUser(req,res,next){
  const user=getSessionUser(req);
@@ -136,18 +160,18 @@ app.get('/api/roblox/config',(req,res)=>{
 });
 app.get('/auth/discord',(req,res)=>{
  if(!process.env.DISCORD_CLIENT_ID||!process.env.DISCORD_CLIENT_SECRET)return res.status(503).send('Discord OAuth is not configured. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in .env.');
- const state=crypto.randomBytes(32).toString('hex');
- setCookie(res,DISCORD_STATE_COOKIE,state,600);
+ const state=jwt.sign({type:'oauth_state'},SESSION_SECRET,{expiresIn:'10m'});
+ setCookie(req,res,DISCORD_STATE_COOKIE,state,600);
  const authorizationUrl=new URL('https://discord.com/api/oauth2/authorize');
  authorizationUrl.search=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,redirect_uri:DISCORD_REDIRECT_URI,response_type:'code',scope:'identify email',state}).toString();
  res.redirect(authorizationUrl.toString());
 });
 app.get('/auth/discord/callback',asyncRoute(async(req,res)=>{
  const state=getCookie(req,DISCORD_STATE_COOKIE);
- clearCookie(res,DISCORD_STATE_COOKIE);
+ clearCookie(req,res,DISCORD_STATE_COOKIE);
  if(req.query.error)return res.redirect('/?discord_error=access_denied');
  if(!process.env.DISCORD_CLIENT_ID||!process.env.DISCORD_CLIENT_SECRET)return res.status(503).send('Discord OAuth is not configured.');
- if(!req.query.code||!state||state!==req.query.state)return res.status(400).send('Discord OAuth state validation failed.');
+ if(!req.query.code||!req.query.state||!((()=>{try{return jwt.verify(String(req.query.state),SESSION_SECRET).type==='oauth_state'}catch{return false}})()))return res.status(400).send('Discord OAuth state validation failed.');
 
  let tokenResponse;
  try{
@@ -195,16 +219,16 @@ app.get('/auth/discord/callback',asyncRoute(async(req,res)=>{
  writeDb(db);
  if(firstDiscordLogin)sendWebhook(`User baru login via Discord: ${user.globalName} (${user.discordId})`);
  const sessionToken=jwt.sign({sub:user.discordId,type:'discord_user'},SESSION_SECRET,{expiresIn:'7d'});
- setCookie(res,SESSION_COOKIE,sessionToken,7*24*60*60);
- res.redirect(user.status==='SUSPENDED'?'/?account_suspended=1':'/?logged_in=1');
+ setCookie(req,res,SESSION_COOKIE,sessionToken,7*24*60*60);
+ res.redirect(user.status==='SUSPENDED'?'/?account_suspended=1':`/?logged_in=1&token=${encodeURIComponent(sessionToken)}`);
 }));
 app.get('/api/me',(req,res)=>{
  const user=getSessionUser(req);
  res.json({user:user?{...publicDiscordUser(user),audioProcessed:readDb().audioProcessed}:null});
 });
 app.post('/api/logout',(req,res)=>{
- clearCookie(res,SESSION_COOKIE);
- clearCookie(res,DISCORD_STATE_COOKIE);
+ clearCookie(req,res,SESSION_COOKIE);
+ clearCookie(req,res,DISCORD_STATE_COOKIE);
  res.json({ok:true});
 });
 app.get('/api/bootstrap',(req,res)=>{

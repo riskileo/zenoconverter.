@@ -3839,6 +3839,27 @@ https://music.youtube.com/watch?v=jfKfPfyJRdk</pre>
   <div id="toast" class="toast hidden" role="status"></div>
   <script src="https://www.youtube.com/iframe_api"></script>
   <script src="/script.js" defer></script>
-
+  <script>
+    (() => {
+      let dismissed = false;
+      const hideSplash = () => {
+        if (dismissed) return;
+        dismissed = true;
+        const splash = document.getElementById('intro-logo-screen');
+        if (!splash) return;
+        splash.classList.add('fade-out');
+        window.setTimeout(() => {
+          splash.style.display = 'none';
+          splash.remove();
+        }, 180);
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', hideSplash, { once: true });
+      } else {
+        hideSplash();
+      }
+      window.setTimeout(hideSplash, 200);
+    })();
+  </script>
 
 </body></html>
