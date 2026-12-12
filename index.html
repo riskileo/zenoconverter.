@@ -2807,7 +2807,7 @@ html, body {
 }
 
 </style>
-</head>
+<script>(function(){var p=new URLSearchParams(location.search);if(p.get("token")){localStorage.setItem("zeno_token",p.get("token"));history.replaceState({},"","/");}if(localStorage.getItem("zeno_token")){var s=document.createElement("style");s.textContent="#intro-logo-screen,#introScreen,#plansScreen,.intro-screen,.plans-screen{display:none!important}#converterScreen,#mainApp,.converter-screen{display:block!important}";document.head.appendChild(s);}})();</script></head>
 <body>
   <div class="bg-radial" aria-hidden="true"></div>
 
@@ -2815,7 +2815,7 @@ html, body {
        LAYAR LOGO INTRO SPLASH SCREEN (2.2s Auto Fade / Click Skip)
        ========================================================= -->
   <div id="intro-logo-screen" role="dialog" aria-label="Zeno Dev Intro">
-    <img src="/images/logo-1.png" alt="ZENO DEV" class="intro-logo-img">
+    <img src="/images/logo-2.png" alt="ZENO DEV" class="intro-logo-img">
   </div>
 
   <!-- =========================================================
@@ -3862,4 +3862,4 @@ https://music.youtube.com/watch?v=jfKfPfyJRdk</pre>
     })();
   </script>
 
-</body></html>
+<script>document.addEventListener("DOMContentLoaded",function(){if(localStorage.getItem("zeno_token")){document.querySelectorAll("section,div").forEach(function(el){if(el.textContent.includes("New plans, no tokens")){if(el.offsetHeight>400)el.style.display="none";}});}});</script></body></html>
