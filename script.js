@@ -407,14 +407,14 @@ const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.s
     en: [
       'Hello! We have news at ZENO Converter. Pro and Max plans that used tokens are now replaced with Monthly and Lifetime.',
       'No more tokens are counted. While your plan is active, process as much audio as you want, with no daily limit.',
-      'Monthly is Rp200,000 for 30 days. Lifetime is Rp999,000, a one-time payment for life. Pay with QRIS or PayPal.',
+      'Monthly is Rp200,000 for 30 days. Lifetime is Rp999,000, a one-time payment for life. Pay with QRIS only.',
       'For example, if you process 30 audios every day, here is what you save each month compared with the old Max plan.',
       'Still have Pro or Max tokens? Don’t worry, you can use them until they run out. After that, simply choose Monthly or Lifetime. Thank you for using ZENO Converter.',
     ],
     id: [
       'Halo! Ada kabar baru di ZENO Converter. Paket Pro dan Max yang memakai token, sekarang diganti dengan Monthly dan Lifetime.',
       'Tidak ada lagi token yang dihitung. Selama paketmu aktif, proses audio sepuasnya, tanpa batas harian.',
-      'Monthly Rp200.000 untuk 30 hari. Lifetime Rp999.000, sekali bayar untuk selamanya. Bayarnya bisa lewat QRIS atau PayPal.',
+      'Monthly Rp200.000 untuk 30 hari. Lifetime Rp999.000, sekali bayar untuk selamanya. Bayarnya hanya melalui QRIS.',
       'Contohnya, kalau kamu memproses 30 audio setiap hari, ini yang kamu hemat tiap bulan dibanding paket Max yang lama.',
       'Masih punya token Pro atau Max? Tenang, tokenmu tetap bisa dipakai sampai habis. Setelah itu, tinggal pilih Monthly atau Lifetime. Terima kasih sudah memakai ZENO Converter.',
     ],
@@ -790,14 +790,14 @@ const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.s
     return false;
   }
 
-  // --- Payment Modal (Self-Contained QRIS / PayPal) ---
+  // --- Payment Modal (QRIS only) ---
   let payInterval = null;
   let currentOrderId = null;
   $$('.pay-trigger').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!requireDiscordLogin('order')) return;
       const plan = btn.dataset.plan;
-      const method = btn.dataset.method;
+      const method = 'QRIS';
       const res = await api('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -807,9 +807,8 @@ const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.s
 
       const orderId = res.order.orderId;
       currentOrderId = orderId;
-      const amount = method === 'QRIS' ? res.order.amountIdr : res.order.amountUsd;
+      const amount = res.order.amountIdr;
 
-      const paypalEmail = res?.paymentConfig?.paypalEmail || state.paymentConfig?.paypalEmail || 'payments@wrexdev.example';
       const discordUrl = res?.paymentConfig?.discordAdminUrl || state.paymentConfig?.discordAdminUrl || 'https://discord.com/users/1565417358716043384';
 
       $('#payPlanLabel').textContent = plan;
@@ -820,11 +819,10 @@ const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.s
       $('#payStatusBadge').style.color = '#facc15';
 
       $('#qrisSection').classList.toggle('hidden', method !== 'QRIS');
-      $('#paypalSection').classList.toggle('hidden', method !== 'PAYPAL');
+
       const qrisBust = `/assets/qris.png?v=2&t=${Date.now()}`;
       if ($('#qrisImage')) $('#qrisImage').src = qrisBust;
       if ($('#downloadQrisBtn')) $('#downloadQrisBtn').href = qrisBust;
-      $('#paypalEmailText').textContent = paypalEmail;
       $('#openDiscordDmBtn').href = discordUrl;
 
       $('#orderFormText').value = `Order ID: ${orderId} | Username: ${state.userName} | Discord ID: ${state.discordId} | Paket: ${plan} | Metode: ${method} | Email: ${state.userEmail}`;
@@ -832,21 +830,17 @@ const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.s
       clearInterval(payInterval);
       let secs = 1800;
       $('#payTimer').textContent = '30:00';
-      $('#payTimerPaypal').textContent = '30:00';
+
       payInterval = setInterval(() => {
         secs = Math.max(0, secs - 1);
         const formatted = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
         $('#payTimer').textContent = formatted;
-        $('#payTimerPaypal').textContent = formatted;
+
       }, 1000);
       openModal('paymentModal');
     });
   });
 
-  $('#copyPaypalEmailBtn').addEventListener('click', () => {
-    navigator.clipboard?.writeText($('#paypalEmailText').textContent);
-    showToast('PayPal email copied!');
-  });
   $('#copyOrderBtn').addEventListener('click', () => {
     navigator.clipboard?.writeText($('#orderFormText').value);
     showToast('Order form copied!');

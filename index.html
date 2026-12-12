@@ -1134,23 +1134,6 @@ html, body {
   border-color: var(--neon);
 }
 
-.btn-paypal {
-  width: 100%;
-  background: var(--neon);
-  border: none;
-  color: #050805;
-  border-radius: var(--radius-pill);
-  padding: 12px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.btn-paypal:hover {
-  background: var(--neon-bright);
-}
-
 .plan-bottom-area {
   margin-top: 28px;
   display: flex;
@@ -2523,22 +2506,6 @@ html, body {
   letter-spacing: 0.8px;
 }
 
-.paypal-box {
-  margin-bottom: 12px;
-}
-
-.paypal-email-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 8px;
-}
-
 .pay-status-badge {
   color: #facc15;
   font-weight: 700;
@@ -2807,7 +2774,14 @@ html, body {
 }
 
 </style>
-<script>(function(){var p=new URLSearchParams(location.search);if(p.get("token")){localStorage.setItem("zeno_token",p.get("token"));history.replaceState({},"","/");}if(localStorage.getItem("zeno_token")){var s=document.createElement("style");s.textContent="#intro-logo-screen,#introScreen,#plansScreen,.intro-screen,.plans-screen{display:none!important}#converterScreen,#mainApp,.converter-screen{display:block!important}";document.head.appendChild(s);}})();</script></head>
+<script>(function(){var p=new URLSearchParams(location.search);if(p.get("token")){localStorage.setItem("zeno_token",p.get("token"));history.replaceState({},"","/");}if(localStorage.getItem("zeno_token")){var s=document.createElement("style");s.textContent="#intro-logo-screen,#introScreen,#plansScreen,.intro-screen,.plans-screen{display:none!important}#converterScreen,#mainApp,.converter-screen{display:block!important}";document.head.appendChild(s);}})();</script><style>
+.plans-grid-five{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.plans-grid-five .plan-card{min-width:0}
+.plan-limit{color:var(--neon,#9cff00);font-weight:800;text-align:center;margin:8px 0 14px}
+.plans-grid-five .plan-actions .btn-qris,.plans-grid-five .plan-actions a{width:100%;justify-content:center;text-decoration:none}
+@media(max-width:900px){.plans-grid-five{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.plans-grid-five{grid-template-columns:1fr}}
+</style></head>
 <body>
   <div class="bg-radial" aria-hidden="true"></div>
 
@@ -2891,55 +2865,48 @@ html, body {
         <p class="plan-subtitle" data-i18n="pickYourPlanSub">Unlimited Roblox audio processing without daily token limits.</p>
       </div>
 
-      <div class="plans-grid-2">
-        <!-- Kartu Kiri: MONTHLY -->
-        <article class="plan-card" id="monthlyPlanCard">
-          <div class="plan-top-spacer">
-            <span class="discount-badge hidden" id="monthlyDiscBadge"></span>
-          </div>
-          <div class="plan-header-box">MONTHLY</div>
-          <div class="plan-price"><span id="monthlyPriceText">Rp 125.000</span> <small id="monthlyPeriodText" data-i18n="perMonth">/bulan</small></div>
+      <div class="plans-grid-2 plans-grid-five">
+        <article class="plan-card" id="freePlanCard">
+          <div class="plan-top-spacer"><span class="discount-badge">HARIAN • RESET 00:00 WIB</span></div>
+          <div class="plan-header-box">GRATIS (DISCORD)</div>
+          <div class="plan-price">Rp 0 <small>/hari</small></div>
+          <div class="plan-limit">3 + 3 = 6 Limit Harian</div>
           <ul class="plan-features">
-            <li><span class="chk-circle">✓</span> <span data-i18n="mFeat1">Audio tanpa batas 30 hari</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="mFeat2">Upload ke Roblox tanpa batas</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="mFeat3">50 file sekali proses</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="mFeat4">Smart Proses: link di judul dibuang</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="mFeat5">Perpanjang kapan saja +30 hari</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="mFeat6">Badge Monthly di komentar</span></li>
+            <li><span class="chk-circle">✓</span> +3 Limit harian dengan Login Discord</li>
+            <li><span class="chk-circle">✓</span> +3 Limit harian dengan Join Server Discord</li>
+            <li><span class="chk-circle">✓</span> Reset otomatis setiap jam 00:00 WIB</li>
           </ul>
-          <div class="plan-actions">
-            <button type="button" class="btn-qris pay-trigger" data-plan="MONTHLY" data-method="QRIS">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"></path></svg>
-              <span>QRIS</span>
-            </button>
-            <button type="button" class="btn-paypal pay-trigger" data-plan="MONTHLY" data-method="PAYPAL">PAYPAL →</button>
-          </div>
+          <div class="plan-actions"><a class="btn-qris" href="/auth/discord">Login / Join Discord</a></div>
         </article>
-
-        <!-- Kartu Kanan: LIFETIME -->
+        <article class="plan-card" id="starterPlanCard">
+          <div class="plan-top-spacer"><span class="discount-badge">KUOTA PERMANEN</span></div>
+          <div class="plan-header-box">STARTER</div><div class="plan-price">Rp 15.000 <small>sekali bayar</small></div>
+          <div class="plan-limit">25 Limit</div>
+          <ul class="plan-features"><li><span class="chk-circle">✓</span> 25 Limit audio (tidak hangus saat reset 00:00)</li><li><span class="chk-circle">✓</span> Semua preset aktif</li><li><span class="chk-circle">✓</span> Upload ke Roblox</li></ul>
+          <div class="plan-actions"><button type="button" class="btn-qris pay-trigger" data-plan="STARTER" data-method="QRIS">QRIS</button></div>
+        </article>
+        <article class="plan-card" id="proPlanCard">
+          <div class="plan-top-spacer"><span class="discount-badge">KUOTA TERLARIS</span></div>
+          <div class="plan-header-box">PRO</div><div class="plan-price">Rp 45.000 <small>sekali bayar</small></div>
+          <div class="plan-limit">100 Limit</div>
+          <ul class="plan-features"><li><span class="chk-circle">✓</span> 100 Limit audio (tidak hangus saat reset 00:00)</li><li><span class="chk-circle">✓</span> Semua preset aktif</li><li><span class="chk-circle">✓</span> Upload ke Roblox</li><li><span class="chk-circle">✓</span> Badge Pro</li></ul>
+          <div class="plan-actions"><button type="button" class="btn-qris pay-trigger" data-plan="PRO" data-method="QRIS">QRIS</button></div>
+        </article>
+        <article class="plan-card" id="monthlyPlanCard">
+          <div class="plan-top-spacer"><span class="discount-badge">SAVE 60%</span></div>
+          <div class="plan-header-box">MONTHLY</div><div class="plan-price"><span id="monthlyPriceText">Rp 125.000</span> <small id="monthlyPeriodText">/bulan</small></div>
+          <div class="plan-limit">Tanpa Batas (30 Hari)</div>
+          <ul class="plan-features"><li><span class="chk-circle">✓</span> Audio tanpa batas 30 hari</li><li><span class="chk-circle">✓</span> Upload ke Roblox tanpa batas</li><li><span class="chk-circle">✓</span> 50 file/batch sekali proses</li><li><span class="chk-circle">✓</span> Smart Proses: link di judul dibuang</li><li><span class="chk-circle">✓</span> Perpanjang kapan saja +30 hari</li><li><span class="chk-circle">✓</span> Badge Monthly di komentar</li></ul>
+          <div class="plan-actions"><button type="button" class="btn-qris pay-trigger" data-plan="MONTHLY" data-method="QRIS">QRIS</button></div>
+        </article>
         <article class="plan-card" id="lifetimePlanCard">
-          <div class="plan-top-spacer">
-            <span class="discount-badge" id="lifetimeDiscBadge" data-i18n="bestValueBadge">MOST POPULAR · SAVE 67%</span>
-          </div>
-          <div class="plan-header-box">LIFETIME</div>
-          <div class="plan-price"><span id="lifetimePriceText">Rp 500.000</span> <small id="lifetimePeriodText" data-i18n="oneTime">sekali bayar</small></div>
-          <ul class="plan-features">
-            <li><span class="chk-circle">✓</span> <span data-i18n="lFeat1">Audio tanpa batas selamanya</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="lFeat2">Semua fitur Monthly termasuk</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="lFeat3">Hemat besar dibanding 12 bulan Monthly</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="lFeat4">Bantuan prioritas saat ada kendala</span></li>
-            <li><span class="chk-circle">✓</span> <span data-i18n="lFeat5">Badge Lifetime di komentar</span></li>
-          </ul>
-          <div class="plan-actions">
-            <button type="button" class="btn-qris pay-trigger" data-plan="LIFETIME" data-method="QRIS">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"></path></svg>
-              <span>QRIS</span>
-            </button>
-            <button type="button" class="btn-paypal pay-trigger" data-plan="LIFETIME" data-method="PAYPAL">PAYPAL →</button>
-          </div>
+          <div class="plan-top-spacer"><span class="discount-badge">PALING HEMAT • DISKON 67%</span></div>
+          <div class="plan-header-box">LIFETIME</div><div class="plan-price"><span id="lifetimePriceText">Rp 500.000</span> <small id="lifetimePeriodText">sekali bayar</small></div>
+          <div class="plan-limit">Tanpa Batas (Selamanya)</div>
+          <ul class="plan-features"><li><span class="chk-circle">✓</span> Audio tanpa batas selamanya</li><li><span class="chk-circle">✓</span> Semua fitur Monthly termasuk</li><li><span class="chk-circle">✓</span> Hemat besar dibanding 12 bulan Monthly</li><li><span class="chk-circle">✓</span> Bantuan prioritas saat ada kendala</li><li><span class="chk-circle">✓</span> Badge Lifetime di komentar</li></ul>
+          <div class="plan-actions"><button type="button" class="btn-qris pay-trigger" data-plan="LIFETIME" data-method="QRIS">QRIS</button></div>
         </article>
       </div>
-
       <div class="plan-bottom-area">
         <p class="no-token-note" data-i18n="noTokenNote">No more tokens: while your plan is active, every audio is processed without counting.</p>
         <p class="plan-explainer-link">
@@ -3452,7 +3419,7 @@ html, body {
   </section>
 
   <!-- =========================================================
-       MODALS (Explainer, 1x Risk, QRIS/PayPal, Format Guide TXT)
+       MODALS (Explainer, 1x Risk, QRIS, Format Guide TXT)
        ========================================================= -->
   <div id="discordLoginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="discordLoginTitle">
     <div class="modal-card">
@@ -3546,7 +3513,7 @@ html, body {
               <span class="explainer-package-term" data-copy-en="forever" data-copy-id="selamanya">selamanya</span>
             </article>
           </div>
-          <div class="explainer-payment-badges" aria-label="Metode pembayaran"><span>QRIS</span><span>PayPal</span></div>
+          <div class="explainer-payment-badges" aria-label="Metode pembayaran"><span>QRIS</span></div>
         </section>
 
         <section class="explainer-slide" data-slide="3" aria-hidden="true">
@@ -3637,7 +3604,7 @@ html, body {
     </div>
   </div>
 
-  <!-- 3. Modal Pembayaran QRIS & PayPal (Self-Contained, Bebas 502) -->
+  <!-- 3. Modal Pembayaran QRIS (Self-Contained, Bebas 502) -->
   <div id="paymentModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -3663,18 +3630,6 @@ html, body {
             <a id="downloadQrisBtn" href="/assets/qris.png?v=2" download="QRIS-TOKO-GAME-GAMING.png" class="btn-dark-xs" style="text-decoration:none;">Download QRIS</a>
             <p class="timer-text" style="margin:0;">Berlaku <strong id="payTimer">30:00</strong></p>
           </div>
-        </div>
-
-        <!-- PayPal Local Self-Contained Panel -->
-        <div id="paypalSection" class="paypal-box hidden">
-          <div class="paypal-email-row">
-            <div>
-              <span class="muted-text" style="font-size:11px;display:block;">PayPal Email Tujuan</span>
-              <strong id="paypalEmailText" style="color:var(--neon);font-size:13px;">payments@wrexdev.example</strong>
-            </div>
-            <button type="button" id="copyPaypalEmailBtn" class="btn-dark-xs">Salin Email</button>
-          </div>
-          <p class="timer-text" style="text-align:center;margin-bottom:8px;">Batas waktu order <strong id="payTimerPaypal">30:00</strong></p>
         </div>
 
         <p class="muted-text" style="margin-bottom:8px;" data-i18n="payInstr">Salin form order di bawah dan kirim ke DM Discord admin beserta bukti transfer.</p>

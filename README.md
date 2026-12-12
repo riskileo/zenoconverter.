@@ -72,3 +72,13 @@ Jangan menganggap status pembayaran otomatis terkonfirmasi hanya karena pengguna
 ## Catatan produksi
 
 Versi ini ditujukan untuk pengembangan lokal. Sebelum dipublikasikan, gunakan HTTPS, password admin yang kuat, secret JWT acak, backup data, pembatasan akses admin, dan layanan penyimpanan file yang sesuai. Jangan gunakan `data.json` sebagai database multi-server.
+
+
+## Paket, kuota, dan pembayaran QRIS
+
+- Metode pembayaran yang didukung hanya QRIS.
+- Paket Starter menambah 25 kuota permanen dan Pro menambah 100 kuota permanen setelah admin menyetujui order.
+- Login Discord memberikan 3 kuota harian; anggota server Discord yang terdeteksi melalui OAuth2 `guilds` mendapat tambahan 3 kuota.
+- Kuota harian direset berdasarkan zona waktu `Asia/Jakarta` pada pukul 00:00 WIB. Kuota harian dipakai lebih dahulu sebelum kuota Starter/Pro.
+- Monthly aktif selama 30 hari sejak order disetujui; Lifetime tidak kedaluwarsa.
+- Tambahkan `DISCORD_GUILD_ID` ke `.env` agar sistem dapat memeriksa keanggotaan server. OAuth2 meminta scope `identify email guilds`; jika scope berubah, pengguna perlu login ulang untuk memberikan izin.

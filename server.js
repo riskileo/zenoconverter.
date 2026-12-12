@@ -41,6 +41,14 @@ const SESSION_SECRET = process.env.JWT_SECRET || crypto.randomBytes(64).toString
 const revokedAdminTokens = new Map();
 const pendingAudioImports = new Map();
 const VALID_PLANS = ['FREE', 'MONTHLY', 'LIFETIME'];
+const PAID_QUOTA_PLANS = { STARTER: 25, PRO: 100 };
+function jakartaDay(){ return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
+function hasUnlimitedPlan(user){ return user.plan==='LIFETIME' || (user.plan==='MONTHLY' && Number(user.planExpiresAt||0)>Date.now()); }
+function resetDailyIfNeeded(user){ const today=jakartaDay(); if(user.dailyQuotaDate!==today){user.dailyQuotaDate=today;user.dailyUsed=0;} }
+function dailyAllowance(user){ return 3 + (user.discordGuildMember===true?3:0); }
+function quotaSnapshot(user){ resetDailyIfNeeded(user); const dailyLimit=dailyAllowance(user); const dailyRemaining=Math.max(0,dailyLimit-(Number(user.dailyUsed)||0)); const paidRemaining=Math.max(0,Number(user.paidQuota)||0); const unlimited=hasUnlimitedPlan(user); return {dailyLimit,dailyUsed:Number(user.dailyUsed)||0,dailyRemaining,paidRemaining,unlimited,limit:unlimited?'Unlimited':dailyLimit+paidRemaining,remaining:unlimited?'Unlimited':dailyRemaining+paidRemaining}; }
+function canUseQuota(user,count=1){const q=quotaSnapshot(user);return q.unlimited||q.dailyRemaining+q.paidRemaining>=count;}
+function consumeQuota(user,count){const q=quotaSnapshot(user);if(q.unlimited)return;if(count>q.dailyRemaining+q.paidRemaining)throw new Error('Kuota tidak mencukupi.');const fromDaily=Math.min(count,q.dailyRemaining);user.dailyUsed=(Number(user.dailyUsed)||0)+fromDaily;user.paidQuota=Math.max(0,(Number(user.paidQuota)||0)-(count-fromDaily));}
 const VALID_USER_STATUSES = ['ACTIVE', 'SUSPENDED'];
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(IMPORT_DIR, { recursive: true });
@@ -58,13 +66,13 @@ app.use('/data.json', (req,res)=>res.sendStatus(404));
 app.use(express.static(ROOT, { index: false }));
 
 function getDiscordAdminUrl(){ return process.env.DISCORD_ADMIN_URL || DEFAULT_DISCORD_ADMIN_URL; }
-function getPaymentConfig(db){ return { ...(db.paymentConfig || {}), discordAdminUrl:getDiscordAdminUrl() }; }
-const freshData = () => ({ plans:{ monthly:{price:'Rp 125.000',originalPrice:'Rp 250.000',discount:'50%',period:'/bulan'}, lifetime:{price:'Rp 500.000',originalPrice:'Rp 1.500.000',discount:'67%',period:'sekali bayar'} }, paymentConfig:{paypalEmail:process.env.PAYPAL_EMAIL||'payments@example.com',discordAdminUrl:getDiscordAdminUrl()}, orders:[], users:[], history:[], reviews:[], notifications:[], webhookUrl:'', audioProcessed:0 });
+function getPaymentConfig(db){ return { discordAdminUrl:getDiscordAdminUrl() }; }
+const freshData = () => ({ plans:{ monthly:{price:'Rp 125.000',originalPrice:'Rp 250.000',discount:'50%',period:'/bulan'}, lifetime:{price:'Rp 500.000',originalPrice:'Rp 1.500.000',discount:'67%',period:'sekali bayar'} }, paymentConfig:{discordAdminUrl:getDiscordAdminUrl()}, orders:[], users:[], history:[], reviews:[], notifications:[], webhookUrl:'', audioProcessed:0 });
 function normalizeUser(user){
  const status=VALID_USER_STATUSES.includes(user.status)?user.status:(user.active===false?'SUSPENDED':'ACTIVE');
  const username=String(user.username||user.name||'Discord User');
  const globalName=String(user.globalName||user.name||username);
- return {...user,discordId:String(user.discordId||''),username,globalName,name:globalName,avatarUrl:String(user.avatarUrl||''),email:String(user.email||''),plan:VALID_PLANS.includes(user.plan)?user.plan:'FREE',status,active:status==='ACTIVE',audioProcessed:Number(user.audioProcessed)||0};
+ return {...user,discordId:String(user.discordId||''),username,globalName,name:globalName,avatarUrl:String(user.avatarUrl||''),email:String(user.email||''),plan:VALID_PLANS.includes(user.plan)?user.plan:'FREE',status,active:status==='ACTIVE',badgePlan:String(user.badgePlan||''),audioProcessed:Number(user.audioProcessed)||0,paidQuota:Math.max(0,Number(user.paidQuota)||0),dailyUsed:Number(user.dailyUsed)||0,dailyQuotaDate:String(user.dailyQuotaDate||''),discordGuildMember:user.discordGuildMember===true,planExpiresAt:Number(user.planExpiresAt)||0};
 }
 function readDb(){
  const source=fs.existsSync(DATA_FILE)?DATA_FILE:(fs.existsSync(LEGACY_DATA_FILE)?LEGACY_DATA_FILE:null);
@@ -110,19 +118,8 @@ function getSessionUser(req){
  return user||null;
 }
 function publicDiscordUser(user){
- const limit=user.plan==='FREE'?6:Infinity;
- const used=0; // Placeholder: Quota usage tracking can be added later
- return {
-  discordId:user.discordId,
-  username:user.username,
-  globalName:user.globalName,
-  avatarUrl:user.avatarUrl,
-  email:user.email,
-  plan:user.plan,
-  status:user.status,
-  signedIn:true,
-  quota:{used,limit,display:limit===Infinity?'Unlimited':`${used}/${limit}`}
- };
+ const quota=quotaSnapshot(user);
+ return {discordId:user.discordId,username:user.username,globalName:user.globalName,avatarUrl:user.avatarUrl,email:user.email,plan:hasUnlimitedPlan(user)?user.plan:(user.plan==='MONTHLY'?'FREE':user.plan),status:user.status,signedIn:true,discordGuildMember:user.discordGuildMember===true,badgePlan:user.badgePlan||'',quota:{...quota,display:quota.unlimited?'Unlimited':`${quota.remaining} remaining`}};
 }
 function requireUser(req,res,next){
  const user=getSessionUser(req);
@@ -163,7 +160,7 @@ app.get('/auth/discord',(req,res)=>{
  const state=jwt.sign({type:'oauth_state'},SESSION_SECRET,{expiresIn:'10m'});
  setCookie(req,res,DISCORD_STATE_COOKIE,state,600);
  const authorizationUrl=new URL('https://discord.com/api/oauth2/authorize');
- authorizationUrl.search=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,redirect_uri:DISCORD_REDIRECT_URI,response_type:'code',scope:'identify email',state}).toString();
+ authorizationUrl.search=new URLSearchParams({client_id:process.env.DISCORD_CLIENT_ID,redirect_uri:DISCORD_REDIRECT_URI,response_type:'code',scope:'identify email guilds',state}).toString();
  res.redirect(authorizationUrl.toString());
 });
 app.get('/auth/discord/callback',asyncRoute(async(req,res)=>{
@@ -192,6 +189,15 @@ app.get('/auth/discord/callback',asyncRoute(async(req,res)=>{
  try{profile=await profileResponse.json();}catch{return res.status(502).send('Discord returned an invalid profile response.');}
  if(!profileResponse.ok||typeof profile.id!=='string'||!/^\d+$/.test(profile.id)||typeof profile.username!=='string')return res.status(502).send('Unable to retrieve the Discord profile.');
 
+ let discordGuildMember=false;
+ const guildId=String(process.env.DISCORD_GUILD_ID||'').trim();
+ if(guildId){
+  try{
+   const guildResponse=await fetch('https://discord.com/api/users/@me/guilds',{headers:{authorization:`Bearer ${tokenData.access_token}`}});
+   if(guildResponse.ok){const guilds=await guildResponse.json();discordGuildMember=Array.isArray(guilds)&&guilds.some(g=>String(g.id)===guildId);}
+  }catch(error){console.error('Discord guild membership check failed:',error.message);}
+ }
+
  const db=readDb();
  const email=typeof profile.email==='string'?profile.email:'';
  const userIndex=db.users.findIndex((user)=>user.discordId===profile.id||(profile.verified===true&&email&&user.email.toLowerCase()===email.toLowerCase()));
@@ -211,6 +217,7 @@ app.get('/auth/discord/callback',asyncRoute(async(req,res)=>{
   name:profile.global_name||profile.username,
   avatarUrl,
   email:email||existing?.email||'',
+  discordGuildMember,
   plan:existing?.plan||'FREE',
   status:existing?.status||(existing?.active===false?'SUSPENDED':'ACTIVE'),
  });
@@ -244,22 +251,19 @@ app.post('/api/reviews',requireUser,(req,res)=>{
  const comment=String(req.body.comment||'').trim().slice(0,500);
  if(!rating||!comment)return res.status(400).json({error:'Rating dan komentar wajib diisi.'});
  const db=readDb();
- const review={id:id('rev'),author:req.user.globalName,username:req.user.username,globalName:req.user.globalName,discordId:req.user.discordId,avatarUrl:req.user.avatarUrl,email:req.user.email,badge:req.user.plan,rating,comment};
+ const review={id:id('rev'),author:req.user.globalName,username:req.user.username,globalName:req.user.globalName,discordId:req.user.discordId,avatarUrl:req.user.avatarUrl,email:req.user.email,badge:(hasUnlimitedPlan(req.user)?req.user.plan:(req.user.badgePlan||'FREE')),rating,comment};
  db.reviews.unshift(review);
  writeDb(db);
  sendWebhook(`Ulasan baru (${rating}/5) dari ${req.user.globalName}`);
  res.json({ok:true,items:db.reviews});
 });
 app.post('/api/orders',requireUser,(req,res)=>{
- const plan=req.body.plan==='LIFETIME'?'LIFETIME':'MONTHLY';
- const method=req.body.method==='PAYPAL'?'PAYPAL':'QRIS';
+ const plan=String(req.body.plan||'').toUpperCase();
+ if(!['STARTER','PRO','MONTHLY','LIFETIME'].includes(plan))return res.status(400).json({error:'Paket tidak valid.'});
  const db=readDb();
- const amountIdr=plan==='LIFETIME'?'Rp 500.000':'Rp 125.000';
- const amountUsd=plan==='LIFETIME'?'$32.00':'$8.00';
- const order={orderId:id('ORD'),plan,method,status:'WAITING VALIDATION',amountIdr,amountUsd,amount:method==='QRIS'?amountIdr:amountUsd,discordId:req.user.discordId,username:req.user.username,globalName:req.user.globalName,avatarUrl:req.user.avatarUrl,email:req.user.email,createdAt:new Date().toISOString()};
- db.orders.unshift(order);
- writeDb(db);
- sendWebhook(`Order baru ${order.orderId}: ${plan} via ${method}`);
+ const prices={STARTER:'Rp 15.000',PRO:'Rp 45.000',MONTHLY:'Rp 125.000',LIFETIME:'Rp 500.000'};
+ const order={orderId:id('ORD'),plan,method:'QRIS',status:'WAITING VALIDATION',amountIdr:prices[plan],amount:prices[plan],discordId:req.user.discordId,username:req.user.username,globalName:req.user.globalName,avatarUrl:req.user.avatarUrl,email:req.user.email,createdAt:new Date().toISOString()};
+ db.orders.unshift(order);writeDb(db);sendWebhook(`Order baru ${order.orderId}: ${plan} via QRIS`);
  res.json({order,paymentConfig:getPaymentConfig(db)});
 });
 app.get('/api/payments/status/:orderId',(req,res)=>{const order=readDb().orders.find(o=>o.orderId===req.params.orderId);if(!order)return res.status(404).json({error:'Order tidak ditemukan'});res.json({order});});
@@ -669,6 +673,12 @@ app.post('/api/process-import',importProcessRateLimit,requireUser,asyncRoute(asy
 app.post('/api/process-audio',requireUser,audioUpload.array('audioFiles',50),asyncRoute(async(req,res)=>{
  const files=req.files||[];
  if(!files.length)return res.status(400).json({error:'Pilih file audio terlebih dahulu.'});
+ const quotaDb=readDb();const quotaUser=quotaDb.users.find(u=>u.discordId===req.user.discordId)||req.user;
+ if(!canUseQuota(quotaUser,files.length)){
+  for(const file of files)await removeTempFile(file.path);
+  const q=quotaSnapshot(quotaUser);
+  return res.status(402).json({error:`Kuota tidak cukup. Sisa harian: ${q.dailyRemaining}, kuota permanen: ${q.paidRemaining}.`,quota:q});
+ }
  const speedValue=Number(req.body.speed);
  const speed=Math.max(0.5,Math.min(4,Number.isFinite(speedValue)&&speedValue>0?speedValue:2.3));
  const gain=String(req.body.gain||'-4 dB');
@@ -723,6 +733,9 @@ app.post('/api/process-audio',requireUser,audioUpload.array('audioFiles',50),asy
  }
  if(!results.length)return res.status(500).json({error:conversionErrors.join(' ')||'Tidak ada audio yang berhasil diproses.'});
  const db=readDb();
+ const quotaOwner=db.users.find(u=>u.discordId===req.user.discordId);
+ if(!quotaOwner)return res.status(401).json({error:'Sesi Discord tidak ditemukan.'});
+ consumeQuota(quotaOwner,results.length);
  db.audioProcessed+=results.length;
  db.history.unshift(...results);
  writeDb(db);
@@ -743,11 +756,25 @@ app.post('/api/admin/logout',adminAuth,(req,res)=>{
  if(Number.isFinite(req.adminTokenExpiresAt))revokedAdminTokens.set(req.adminToken,req.adminTokenExpiresAt);
  res.json({ok:true});
 });
-app.get('/api/admin/dashboard',adminAuth,(req,res)=>{const d=readDb();res.json({ok:true,stats:{orders:d.orders.length,users:d.users.length,reviews:d.reviews.length,audioProcessed:d.audioProcessed},orders:d.orders,users:d.users,plans:d.plans,notifications:d.notifications,reviews:d.reviews,webhookUrl:d.webhookUrl,paymentConfig:d.paymentConfig});});
+app.get('/api/admin/dashboard',adminAuth,(req,res)=>{const d=readDb();res.json({ok:true,stats:{orders:d.orders.length,users:d.users.length,reviews:d.reviews.length,audioProcessed:d.audioProcessed},orders:d.orders,users:d.users,plans:d.plans,notifications:d.notifications,reviews:d.reviews,webhookUrl:d.webhookUrl,paymentConfig:getPaymentConfig(d)});});
 app.put('/api/admin/plans',adminAuth,(req,res)=>{const d=readDb();d.plans=req.body;writeDb(d);res.json({ok:true,plans:d.plans});});
 app.put('/api/admin/webhook',adminAuth,(req,res)=>{const d=readDb();d.webhookUrl=String(req.body.webhookUrl||'');writeDb(d);res.json({ok:true});});
 app.post('/api/admin/test-webhook',adminAuth,async(req,res)=>{const sent=await sendWebhook('Tes koneksi webhook berhasil.');res.json({sent,reason:sent?'':'Webhook belum dikonfigurasi atau gagal dihubungi.'});});
-app.post('/api/admin/orders/:id/:action',adminAuth,(req,res)=>{const d=readDb();const o=d.orders.find(x=>x.orderId===req.params.id);if(!o)return res.status(404).json({error:'Order tidak ditemukan'});if(!['approve','reject'].includes(req.params.action))return res.status(400).json({error:'Aksi tidak valid'});o.status=req.params.action==='approve'?'APPROVED':'REJECTED';writeDb(d);sendWebhook(`Order ${o.orderId}: ${o.status}`);res.json({ok:true,order:o});});
+app.post('/api/admin/orders/:id/:action',adminAuth,(req,res)=>{
+ const d=readDb();const o=d.orders.find(x=>x.orderId===req.params.id);
+ if(!o)return res.status(404).json({error:'Order tidak ditemukan'});
+ if(!['approve','reject'].includes(req.params.action))return res.status(400).json({error:'Aksi tidak valid'});
+ if(req.params.action==='approve'&&o.status!=='APPROVED'){
+  const user=d.users.find(x=>x.discordId===String(o.discordId));
+  if(!user)return res.status(404).json({error:'Akun Discord pemesan tidak ditemukan.'});
+  if(o.plan==='STARTER'||o.plan==='PRO'){user.paidQuota=(Number(user.paidQuota)||0)+PAID_QUOTA_PLANS[o.plan];user.badgePlan=o.plan;}
+  if(o.plan==='MONTHLY'){user.plan='MONTHLY';user.planExpiresAt=Math.max(Date.now(),Number(user.planExpiresAt)||0)+30*24*60*60*1000;}
+  if(o.plan==='LIFETIME'){user.plan='LIFETIME';user.planExpiresAt=0;}
+  o.appliedAt=new Date().toISOString();
+ }
+ o.status=req.params.action==='approve'?'APPROVED':'REJECTED';writeDb(d);sendWebhook(`Order ${o.orderId}: ${o.status}`);
+ res.json({ok:true,order:o,user:d.users.find(x=>x.discordId===String(o.discordId))});
+});
 app.post('/api/admin/notifications',adminAuth,(req,res)=>{const d=readDb();d.notifications.unshift({id:id('note'),title:String(req.body.title||'').slice(0,180)});writeDb(d);res.json({ok:true});});
 app.delete('/api/admin/notifications/:id',adminAuth,(req,res)=>{const d=readDb();d.notifications=d.notifications.filter(x=>x.id!==req.params.id);writeDb(d);res.json({ok:true});});
 app.delete('/api/admin/reviews/:id',adminAuth,(req,res)=>{const d=readDb();d.reviews=d.reviews.filter(x=>x.id!==req.params.id);writeDb(d);res.json({ok:true});});
