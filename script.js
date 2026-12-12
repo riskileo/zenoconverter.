@@ -1,4 +1,6 @@
-const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.setItem('zeno_token',_p.get('token'));history.replaceState({},'',location.pathname);}
+setInterval(function(){if(localStorage.getItem("zeno_token")){document.querySelectorAll("button,a,span,div").forEach(function(b){if(b.children.length===0&&b.textContent.trim()==="Maybe later"&&b.offsetParent!==null)b.click();});}},150);
+(function(){try{const p=new URLSearchParams(location.search),t=p.get("token");if(t)localStorage.setItem("zeno_token",t);if(t||p.has("logged_in")||p.has("account_suspended")||p.has("discord_error"))history.replaceState({},"",location.pathname+location.hash);}catch(e){console.error(e);}})();
+const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.setItem('zeno_token',_p.get('token'));localStorage.setItem('zeno_seen_intro','1');history.replaceState({},'',location.pathname);}
 (() => {
   'use strict';
 
@@ -1108,7 +1110,7 @@ const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.s
     if (!results.length) throw new Error('The server did not return any processed audio.');
 
     state.audioProcessed = res.user?.audioProcessed ?? (state.audioProcessed + results.length);
-    $('#audioProcessedCount').textContent = state.audioProcessed.toLocaleString();
+    if ($('#audioProcessedCount')) if ($('#audioProcessedCount')) $('#audioProcessedCount').textContent = state.audioProcessed.toLocaleString();
     const result = results[0];
     const speed = result.speed || state.speed.toFixed(2);
     const gain = result.gainLabel || state.gain;
