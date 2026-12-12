@@ -1,3 +1,4 @@
+const _p=new URLSearchParams(location.search);if(_p.get('token')){localStorage.setItem('zeno_token',_p.get('token'));history.replaceState({},'',location.pathname);}
 (() => {
   'use strict';
 
@@ -203,6 +204,7 @@
     avatarUrl: '',
     userEmail: '',
     userPlan: 'FREE',
+    userQuotaDisplay: '',
     userStatus: 'ACTIVE',
     robloxApiKey: '',
     robloxCreatorId: '',
@@ -229,7 +231,10 @@
 
   async function api(url, options = {}) {
     try {
-      const res = await fetch(url, options);
+      const token = localStorage.getItem('zeno_token');
+      const headers = { ...options.headers };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(url, { ...options, headers, credentials: 'include' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return await res.json();
     } catch {
@@ -325,7 +330,7 @@
         fallback.textContent = (state.userName || 'D').charAt(0).toUpperCase();
       }
       if (name) name.textContent = state.userName;
-      if (plan) plan.textContent = state.userPlan;
+      if (plan) plan.textContent = state.userQuotaDisplay || state.userPlan;
     });
 
     const profileAvatar = $('#discordProfileAvatar');
@@ -337,8 +342,8 @@
     if ($('#discordProfileName')) $('#discordProfileName').textContent = state.userName;
     if ($('#discordProfileId')) $('#discordProfileId').textContent = state.discordId;
     if ($('#discordProfileEmail')) $('#discordProfileEmail').textContent = state.userEmail || 'Not provided by Discord';
-    if ($('#discordProfilePlan')) $('#discordProfilePlan').textContent = state.userPlan;
-    if ($('#planStatusPill')) $('#planStatusPill').textContent = `Current Plan: ${state.userPlan}`;
+    if ($('#discordProfilePlan')) $('#discordProfilePlan').textContent = state.userQuotaDisplay || state.userPlan;
+    if ($('#planStatusPill')) $('#planStatusPill').textContent = `Current Plan: ${state.userPlan} (${state.userQuotaDisplay || ''})`;
   }
 
   function showDiscordLoginModal(context = 'converter', suspended = false) {
@@ -731,12 +736,14 @@
     button.addEventListener('click', async () => {
       const res = await api('/api/logout', { method: 'POST' });
       if (!res?.ok) return showToast('Could not log out. Please try again.');
+      localStorage.removeItem('zeno_token');
       state.signedIn = false;
       state.userName = '';
       state.discordId = '';
       state.avatarUrl = '';
       state.userEmail = '';
       state.userPlan = 'FREE';
+      state.userQuotaDisplay = '';
       state.userStatus = 'ACTIVE';
       renderAuthUI();
       showToast('Signed out.');
@@ -1474,6 +1481,30 @@
     });
   }
 
+  function applyDiscordUser(user) {
+    if (user?.signedIn) {
+      state.signedIn = true;
+      state.userName = user.globalName || user.username || '';
+      state.discordId = user.discordId || '';
+      state.avatarUrl = user.avatarUrl || '';
+      state.userEmail = user.email || '';
+      state.userPlan = user.plan || 'FREE';
+      state.userQuotaDisplay = user.quota?.display || '';
+      state.userStatus = user.status || 'ACTIVE';
+      state.audioProcessed = user.audioProcessed ?? state.audioProcessed;
+      $('#audioProcessedCount').textContent = state.audioProcessed.toLocaleString();
+    } else {
+      state.signedIn = false;
+      state.userName = '';
+      state.discordId = '';
+      state.avatarUrl = '';
+      state.userEmail = '';
+      state.userPlan = 'FREE';
+      state.userStatus = 'ACTIVE';
+    }
+    renderAuthUI();
+  }
+
   async function initApp() {
     setLanguage('en');
     const initialPath = window.location.pathname;
@@ -1482,11 +1513,14 @@
     else if (initialHash === '#plans' || initialHash === '#converter') showView(1);
     else showView(0);
 
-    const [boot, config, me, robloxConfig] = await Promise.all([api('/api/bootstrap'), api('/api/config'), api('/api/me'), api('/api/roblox/config')]);
+    const meRequest = api('/api/me').then((response) => {
+      if (response) applyDiscordUser(response.user);
+      return response;
+    });
+    const [boot, config, me, robloxConfig] = await Promise.all([api('/api/bootstrap'), api('/api/config'), meRequest, api('/api/roblox/config')]);
     if (boot) {
       if (boot.paymentConfig) state.paymentConfig = boot.paymentConfig;
       if (boot.user) {
-        state.signedIn = Boolean(boot.user.signedIn);
         state.audioProcessed = boot.audioProcessed ?? boot.user.audioProcessed ?? state.audioProcessed;
         $('#audioProcessedCount').textContent = state.audioProcessed.toLocaleString();
       }
@@ -1499,25 +1533,7 @@
       if (hist?.items) state.history = hist.items;
       if (rev?.items) state.reviews = rev.items;
     }
-    if (me?.user?.signedIn) {
-      state.signedIn = true;
-      state.userName = me.user.globalName || me.user.username;
-      state.discordId = me.user.discordId;
-      state.avatarUrl = me.user.avatarUrl;
-      state.userEmail = me.user.email;
-      state.userPlan = me.user.plan;
-      state.userStatus = me.user.status || 'ACTIVE';
-      state.audioProcessed = me.user.audioProcessed ?? state.audioProcessed;
-      $('#audioProcessedCount').textContent = state.audioProcessed.toLocaleString();
-    } else {
-      state.signedIn = false;
-      state.userName = '';
-      state.discordId = '';
-      state.avatarUrl = '';
-      state.userEmail = '';
-      state.userPlan = 'FREE';
-      state.userStatus = 'ACTIVE';
-    }
+    if (!me && boot?.user?.signedIn) applyDiscordUser(boot.user);
     if (config?.discordAdminUrl) {
       state.paymentConfig = { ...state.paymentConfig, discordAdminUrl: config.discordAdminUrl };
       if ($('#footerContactLink')) $('#footerContactLink').href = config.discordAdminUrl;
@@ -1539,10 +1555,12 @@
     renderHistory();
     renderReviews();
     const authParams = new URLSearchParams(window.location.search);
+    const urlToken = authParams.get('token');
+    if (urlToken) localStorage.setItem('zeno_token', urlToken);
     const loggedInFromDiscord = authParams.get('logged_in') === '1';
     const suspendedFromDiscord = authParams.get('account_suspended') === '1';
     const discordLoginError = authParams.has('discord_error');
-    if (loggedInFromDiscord || suspendedFromDiscord || discordLoginError) {
+    if (urlToken || loggedInFromDiscord || suspendedFromDiscord || discordLoginError) {
       window.history.replaceState({}, '', window.location.pathname + window.location.hash);
     }
 
