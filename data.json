@@ -1,0 +1,54 @@
+{
+  "plans": {
+    "monthly": {
+      "price": "Rp 125.000",
+      "originalPrice": "Rp 250.000",
+      "discount": "50%",
+      "period": "/bulan"
+    },
+    "lifetime": {
+      "price": "Rp 500.000",
+      "originalPrice": "Rp 1.500.000",
+      "discount": "67%",
+      "period": "sekali bayar"
+    }
+  },
+  "paymentConfig": {
+    "paypalEmail": "yantokgaming110@gmail.com",
+    "discordAdminUrl": "https://discord.com/"
+  },
+  "orders": [],
+  "users": [
+    {
+      "name": "Zeno Creator",
+      "email": "creator@zenoconverter.dev",
+      "plan": "FREE",
+      "active": true
+    }
+  ],
+  "history": [],
+  "reviews": [
+    {
+      "id": "r1",
+      "author": "RakaDev",
+      "badge": "LIFETIME",
+      "rating": 5,
+      "comment": "Batch YouTube TXT super cepat dan langsung masuk ke Roblox!"
+    },
+    {
+      "id": "r2",
+      "author": "KiraStudio",
+      "badge": "MONTHLY",
+      "rating": 5,
+      "comment": "Preset 2.3x -4 dB paling aman buat BGM game obby."
+    }
+  ],
+  "notifications": [
+    {
+      "id": "n1",
+      "title": "Selamat datang di ZENO Converter"
+    }
+  ],
+  "webhookUrl": "",
+  "audioProcessed": 1428
+}
